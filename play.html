@@ -864,7 +864,7 @@
     });
   }
   function renderDailyBadge(){
-    dailyBadge.innerHTML='<b>Today: '+escapeHtml(dailySpecial.name)+'</b> · '+escapeHtml(dailySpecial.desc)+(dailyBest>0?' · Your daily best '+dailyBest:'')+(sharedDailyExpired?' · Shared challenge expired. Today’s challenge has rotated.':'');
+    dailyBadge.innerHTML='<b>Today: '+escapeHtml(dailySpecial.name)+'</b> · '+escapeHtml(dailySpecial.desc)+(dailyBest>0?' · Your daily best '+dailyBest:'')+(sharedDailyExpired?' · Shared challenge expired. Today\'s challenge has rotated.':'');
     dailyBadge.classList.remove('hidden');
   }
 
@@ -1212,7 +1212,7 @@
   ];
   function currentLevel(){let lvl=LEVELS[0];for(const L of LEVELS){if(progress>=L.from)lvl=L;}return lvl;}
   function computePanY(){const scale=(W*0.16)/BUF_W;const offsetPx=44*scale;return clamp(BODY_Y-offsetPx/Math.max(1,H),0.5,BODY_Y-0.02);}
-  const SIGNATURES=[{world:'kitchen',type:'signature-ladle',icon:'🥄',name:'Chef’s Golden Ladle'},{world:'boardwalk',type:'signature-shell',icon:'🐚',name:'Boardwalk Conch'},{world:'rooftop',type:'signature-star',icon:'⭐',name:'Rooftop Star'},{world:'festival',type:'signature-lantern',icon:'🏮',name:'Festival Lantern'},{world:'arcade',type:'signature-pixel',icon:'👾',name:'Neon Pixel'}];
+  const SIGNATURES=[{world:'kitchen',type:'signature-ladle',icon:'🥄',name:"Chef's Golden Ladle"},{world:'boardwalk',type:'signature-shell',icon:'🐚',name:'Boardwalk Conch'},{world:'rooftop',type:'signature-star',icon:'⭐',name:'Rooftop Star'},{world:'festival',type:'signature-lantern',icon:'🏮',name:'Festival Lantern'},{world:'arcade',type:'signature-pixel',icon:'👾',name:'Neon Pixel'}];
   const WORLD_HAZARDS=[{world:'kitchen',base:'burnt',icon:'🛢️',name:'Grease Spill'},{world:'boardwalk',base:'pineapple',icon:'🦅',name:'Boardwalk Gull'},{world:'rooftop',base:'brick',icon:'📡',name:'Rooftop Antenna'},{world:'festival',base:'pepper',icon:'✨',name:'Festival Spark'},{world:'arcade',base:'rollingpin',icon:'🌀',name:'Neon Glitch'}];
   let signatureOnScreen=false,signatureSeenThisRun=[],hazardSeenThisRun=[];
   let signatureCollection=(()=>{try{return JSON.parse(localStorage.getItem('ppp_signature_collection_v1')||'{}')}catch(_){return {};}})();
@@ -2183,17 +2183,17 @@
   function resumeGame(){if(state!=='paused')return;state='playing';pauseScreen.classList.add('hidden');}
   function togglePause(){if(state==='playing')pauseGame();else if(state==='paused')resumeGame();}
   function goToMainMenu(){
-    state=’start’;pauseTime=0;footTapping=false;headShaking=false;armWaving=false;
-    gameOverScreen.classList.add(‘hidden’);pauseScreen.classList.add(‘hidden’);
-    startScreen.classList.remove(‘hidden’);pauseBtn.classList.add(‘hidden’);
+    state='start';pauseTime=0;footTapping=false;headShaking=false;armWaving=false;
+    gameOverScreen.classList.add('hidden');pauseScreen.classList.add('hidden');
+    startScreen.classList.remove('hidden');pauseBtn.classList.add('hidden');
     renderBestBadge();renderStreakBadge();renderCoinsBadges();renderDailyBadge();renderBookScreen();sfxUIClick();
   }
-  window.addEventListener(‘pageshow’,e=>{if(e.persisted){goToMainMenu();}});
-  startBtn.addEventListener(‘click’,()=>beginPlay(false));
-  const sharedDailyLink=new URLSearchParams(location.search).get(‘daily’)===’1’;
+  window.addEventListener('pageshow',e=>{if(e.persisted){goToMainMenu();}});
+  startBtn.addEventListener('click',()=>beginPlay(false));
+  const sharedDailyLink=new URLSearchParams(location.search).get('daily')==='1';
   if(sharedDailyLink)document.getElementById('dailyBtn').textContent=sharedDailyExpired?'📅 Today\'s Daily Challenge':'📅 Play Shared Challenge';
-  document.getElementById(‘dailyBtn’).addEventListener(‘click’,()=>beginPlay(true));
-  retryBtn.addEventListener(‘click’,()=>beginPlay(dailyMode));
+  document.getElementById('dailyBtn').addEventListener('click',()=>beginPlay(true));
+  retryBtn.addEventListener('click',()=>beginPlay(dailyMode));
   pauseBtn.addEventListener('click',pauseGame);
   resumeBtn.addEventListener('click',resumeGame);
   document.getElementById('menuBtnPause').addEventListener('click',goToMainMenu);
