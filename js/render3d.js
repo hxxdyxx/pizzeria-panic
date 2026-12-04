@@ -355,19 +355,47 @@ function init() {
   [[0, 1.1, 1.9, 0.14], [0, -1.1, 1.9, 0.14], [-0.9, 0, 0.14, 2.3], [0.9, 0, 0.14, 2.3], [0, 0, 0.08, 2.1], [0, 0.1, 1.7, 0.08]].forEach(([x, y, w, h]) => {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.12), frameMat); m.position.set(x, y, 0.06); windowGroup.add(m);
   });
-  // Neon sign (canvas text drawn once fonts are ready)
-  const signCanvas = document.createElement('canvas'); signCanvas.width = 512; signCanvas.height = 128;
-  const signTex = new THREE.CanvasTexture(signCanvas); signTex.colorSpace = THREE.SRGBColorSpace;
-  function paintSign() {
-    const g = signCanvas.getContext('2d'); g.clearRect(0, 0, 512, 128);
-    g.fillStyle = 'rgba(30,18,12,0.85)'; g.beginPath(); g.roundRect ? g.roundRect(6, 6, 500, 116, 22) : g.rect(6, 6, 500, 116); g.fill();
-    g.lineWidth = 6; g.strokeStyle = C.glow; g.stroke();
-    g.font = "700 64px 'Fredoka', sans-serif"; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.shadowColor = C.tomato; g.shadowBlur = 18; g.fillStyle = '#FFE9A8'; g.fillText('HOT SLICE', 256, 68);
-    signTex.needsUpdate = true;
-  }
-  paintSign(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(paintSign);
-  const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 0.7), new THREE.MeshBasicMaterial({ map: signTex, transparent: true }));
+  // Neon sign — 3D tube letters "HOT SLICE" on a dark backboard
+  const sign = (() => {
+    const SEGS = {
+      H: [[0,0,0,1],[1,0,1,1],[0,.5,1,.5]],
+      O: [[.1,.96,.9,.96],[.1,.04,.9,.04],[.04,.1,.04,.9],[.96,.1,.96,.9]],
+      T: [[0,1,1,1],[.5,0,.5,1]],
+      S: [[.1,.96,.9,.96],[.04,.96,.04,.5],[.1,.5,.9,.5],[.96,.5,.96,.04],[.1,.04,.9,.04]],
+      L: [[.06,0,.06,1],[.06,0,.88,0]],
+      I: [[.12,1,.88,1],[.12,0,.88,0],[.5,0,.5,1]],
+      C: [[.9,.96,.1,.96],[.04,.1,.04,.9],[.1,.04,.9,.04]],
+      E: [[.05,0,.05,1],[.05,.96,.88,.96],[.05,.5,.72,.5],[.05,.04,.88,.04]],
+      ' ': []
+    };
+    const r = 0.028, lh = 0.48, lw = 0.33, sp = 0.44;
+    const text = 'HOT SLICE', totalW = (text.length - 1) * sp;
+    const matGold = new THREE.MeshBasicMaterial({ color: 0xFFD55A });
+    const matPink = new THREE.MeshBasicMaterial({ color: 0xFF4477 });
+    const grp = new THREE.Group();
+    text.split('').forEach((ch, ci) => {
+      const segs = SEGS[ch] || [], mat = ci < 3 ? matGold : matPink;
+      const ox = ci * sp - totalW / 2;
+      segs.forEach(([ax, ay, bx, by]) => {
+        const isH = ay === by;
+        const geo = new THREE.CylinderGeometry(r, r, Math.abs(isH ? (bx - ax) * lw : (by - ay) * lh), 7);
+        if (isH) geo.rotateZ(Math.PI / 2);
+        const m = new THREE.Mesh(geo, mat);
+        m.position.set(ox + ((ax + bx) / 2 - .5) * lw, ((ay + by) / 2 - .5) * lh, 0);
+        grp.add(m);
+      });
+      new Set(segs.flatMap(([ax,ay,bx,by]) => [`${ax},${ay}`,`${bx},${by}`])).forEach(k => {
+        const [nx, ny] = k.split(',').map(Number);
+        const ball = new THREE.Mesh(new THREE.SphereGeometry(r * 1.08, 7, 5), mat);
+        ball.position.set(ox + (nx - .5) * lw, (ny - .5) * lh, 0);
+        grp.add(ball);
+      });
+    });
+    const brd = new THREE.Mesh(new THREE.BoxGeometry(totalW + 0.54, lh + 0.44, 0.07), new THREE.MeshStandardMaterial({ color: 0x1a1008, roughness: 0.9 }));
+    brd.position.z = -0.09;
+    grp.add(brd);
+    return grp;
+  })();
   backdrop.add(sign);
   // Hanging lamps + string lights (dropped on the lowest tier)
   const lampMat = toon({ color: C.olive }), bulbMat = new THREE.MeshBasicMaterial({ color: 0xffe2a0 });
