@@ -433,21 +433,21 @@ function init() {
   const WORLDS = {
     kitchen: { wall: brickTex, floor: floorTex, counter: '#5a3520', top: '#e8dcc4', window: true, lamps: true, lights: false, night: 1, props: [] },
     boardwalk: { wall: plankTex, floor: boardTex, counter: '#2f6f73', top: '#f3e6c8', window: true, sea: true, lamps: true, lights: false, night: 0.45, props: [
-      { f: 'meshy-umbrella.glb', h: 2.4, xf: 0.1, y: 1.36, z: -4.95, ry: 0.3 },
+      { f: 'meshy-umbrella.glb', h: 2.4, xf: 0.55, y: 1.36, z: -4.95, ry: 0.3 },
       { f: 'meshy-surfboard.glb', h: 2.2, xf: 0.76, y: 1.36, z: -4.7, ry: -0.3 },
-      { f: 'meshy-lifering.glb', h: 0.8, xf: 0.2, y: 4.2, z: -5.3, ry: 0 }] },
+      { f: 'meshy-lifering.glb', h: 0.8, xf: 0.28, y: 4.2, z: -5.3, ry: 0 }] },
     rooftop: { wall: skylineTex, floor: tarTex, counter: '#6d7078', top: '#9a9ea6', window: false, lamps: false, lights: true, night: 0, props: [
       { f: 'meshy-watertower.glb', h: 4.4, xf: 0.78, y: 0.9, z: -5.2, ry: -0.3 },
-      { f: 'meshy-acunit.glb', h: 1.15, xf: 0.12, y: 1.36, z: -4.75, ry: 0.35 },
-      { f: 'meshy-pigeon.glb', h: 0.6, xf: 0.38, y: 1.36, z: -4.3, ry: -0.6 }] },
+      { f: 'meshy-acunit.glb', h: 1.15, xf: 0.48, y: 1.36, z: -4.75, ry: 0.35 },
+      { f: 'meshy-pigeon.glb', h: 0.6, xf: 0.3, y: 1.36, z: -4.3, ry: -0.6 }] },
     festival: { wall: festivalTex, floor: cobbleTex, counter: '#6b2d5c', top: '#f2c14e', window: false, lamps: false, lights: true, night: 0, props: [
-      { f: 'meshy-foodtruck.glb', h: 2.5, xf: 0.45, y: 1.36, z: -4.95, ry: -0.35 },
+      { f: 'meshy-foodtruck.glb', h: 2.5, xf: 0.55, y: 1.36, z: -4.95, ry: -0.35 },
       { f: 'meshy-lantern.glb', h: 0.8, xf: -0.7, y: 5.0, z: -4.6, ry: 0 },
       { f: 'meshy-lantern.glb', h: 0.65, xf: 0.32, y: 5.4, z: -4.8, ry: 0.5 }] },
     arcade: { wall: neonTex, floor: carpetTex, counter: '#241a3a', top: '#ff3d7f', window: false, lamps: false, lights: true, night: 0, props: [
-      { f: 'meshy-jukebox.glb', h: 1.9, xf: 0.02, y: 1.36, z: -4.95, ry: 0.15 },
-      { f: 'meshy-arcade.glb', h: 2.2, xf: 0.32, y: 1.36, z: -4.9, ry: -0.15 },
-      { f: 'meshy-claw.glb', h: 2.2, xf: 0.62, y: 1.36, z: -4.9, ry: -0.35 }] }
+      { f: 'meshy-jukebox.glb', h: 1.9, xf: 0.35, y: 1.36, z: -4.95, ry: 0.15 },
+      { f: 'meshy-arcade.glb', h: 2.2, xf: 0.52, y: 1.36, z: -4.9, ry: -0.15 },
+      { f: 'meshy-claw.glb', h: 2.2, xf: 0.68, y: 1.36, z: -4.9, ry: -0.35 }] }
   };
   const WORLD_ORDER = ['kitchen', 'boardwalk', 'rooftop', 'festival', 'arcade'];
   const worldGroups = {}, worldGeo = {}, worldLoading = {};
@@ -764,7 +764,7 @@ function init() {
     const top = screenToPlane(W / 2, 0, wallZ, new THREE.Vector3()).y;
     const left = screenToPlane(-OX, H / 2, wallZ, new THREE.Vector3()).x;
     counter.position.set(0, floorY + 0.62, -4.4); ctop.position.set(0, floorY + 1.3, -4.35);
-    oven.position.set(left * 0.38, floorY + 1.36 + 0.65, -4.6); oven.scale.setScalar(0.85);
+    oven.position.set(left * 0.46, floorY + 1.36 + 0.65, -4.6); oven.scale.setScalar(0.85);
     windowGroup.position.set(-left * 0.5, floorY + 3.6, wallZ + 0.02);
     sign.position.set(0, Math.min(top - 1.2, floorY + 6.4), wallZ + 0.05);
     lamps.forEach((g, i) => g.position.set(g.userData.x * Math.abs(left) / 3.2, Math.min(top - 1.2, floorY + 5.4), -2.6));
