@@ -216,8 +216,9 @@ function init() {
       const n = g.attributes.position.count, a = new Float32Array(n * 3), vc = g.attributes.color;
       if (vc) {
         baked = true;
-        // Baked prop: keep its own colors (RGB only, so every part merges the same way).
-        for (let i = 0; i < n; i++) { a[i * 3] = vc.getX(i) * col.r; a[i * 3 + 1] = vc.getY(i) * col.g; a[i * 3 + 2] = vc.getZ(i) * col.b; }
+        // Burnt props: darken baked colors the same way non-baked burnt items are darkened.
+        const bk = type === 'burnt' ? 0.42 : 1.0;
+        for (let i = 0; i < n; i++) { a[i * 3] = vc.getX(i) * col.r * bk; a[i * 3 + 1] = vc.getY(i) * col.g * bk; a[i * 3 + 2] = vc.getZ(i) * col.b * bk; }
       } else {
         if (type === 'burnt') col.multiplyScalar(0.45);
         if (type === 'greenmushroom' && col.r > 0.5 && col.g < 0.4) col = new THREE.Color('#4CAF3E');
