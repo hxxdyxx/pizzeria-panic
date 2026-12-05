@@ -872,7 +872,7 @@ function init() {
       if (popeyeRoot) {
         const bobRate = v.isRunning ? 7.5 : 2.0;
         const bobAmp = (v.isRunning ? 0.038 : 0.015) * popeyeModelHeight;
-        const phase = now * bobRate;
+        const phase = performance.now() / 1000 * bobRate;
         // Bob up/down
         popeyeRoot.position.y = popeyeBaseY + Math.sin(phase) * bobAmp;
         // Lean toward direction of movement while running
