@@ -33,6 +33,9 @@ so deleting a `meshy-*.glb` falls back to the procedural one).
 | meshy-pan-pepperoni.glb | Giant Pepperoni pan (textured, bake_tex.py) | 3,000 | 01a18395-02bd |
 | meshy-pan-hubcap.glb | Chrome Hubcap pan (textured, bake_tex.py) | 3,000 | 01a18394-ef5c |
 | meshy-pan-frisbee.glb | Rainbow Frisbee pan (textured, bake_tex.py) | 3,000 | 01a18395-0ced |
+| meshy-fridge.glb | Kitchen world – commercial beverage fridge | 4,500 | Meshy_AI_Arcade_Cartoon_Refrigerator_3D_20261204 |
+| meshy-fryer.glb | Kitchen world – restaurant deep fryer | 4,500 | Meshy_AI_Arcade_Deep_Fryer_3D_20261205 |
+| meshy-shelf.glb | Kitchen world – wire shelf rack with pots | 4,500 | Meshy_AI_Arcade_Kitchen_Shelf_Rack_3D_20261205 |
 
 ## How they were made (2026-10-27)
 

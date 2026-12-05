@@ -20,3 +20,6 @@ node_modules/
 
 # Raw / unused source assets kept locally, not deployed
 _assets-src/
+
+# Raw textured Meshy exports (huge, baked output goes in assets/props/meshy-*.glb)
+assets/props/Meshy_AI_*.glb

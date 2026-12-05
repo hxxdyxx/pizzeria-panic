@@ -460,7 +460,10 @@ function init() {
   // half-width at the wall (positive = right of center), y = base height above the floor,
   // z = depth (the counter front is about -3.75, the wall -5.5), ry = turn toward the camera.
   const WORLDS = {
-    kitchen: { wall: brickTex, floor: floorTex, counter: '#5a3520', top: '#e8dcc4', window: true, lamps: true, lights: false, night: 1, props: [] },
+    kitchen: { wall: brickTex, floor: floorTex, counter: '#5a3520', top: '#e8dcc4', window: true, lamps: true, lights: false, night: 1, props: [
+      { f: 'meshy-fryer.glb', h: 1.4, xf: 0.08, y: 1.36, z: -4.75, ry: 0.25 },
+      { f: 'meshy-shelf.glb', h: 2.2, xf: 0.35, y: 1.36, z: -4.95, ry: -0.15 },
+      { f: 'meshy-fridge.glb', h: 2.3, xf: 0.65, y: 1.36, z: -4.9, ry: 0.2 }] },
     boardwalk: { wall: plankTex, floor: boardTex, counter: '#2f6f73', top: '#f3e6c8', window: true, sea: true, lamps: true, lights: false, night: 0.45, props: [
       { f: 'meshy-umbrella.glb', h: 2.4, xf: 0.55, y: 1.36, z: -4.95, ry: 0.3 },
       { f: 'meshy-surfboard.glb', h: 2.2, xf: 0.76, y: 1.36, z: -4.7, ry: -0.3 },
