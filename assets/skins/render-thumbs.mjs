@@ -30,7 +30,7 @@ page.on('request', r => {
     .replace('function loop(t){', 'window.__t={skins:()=>SKIN_CATALOG.map(s=>s.id),pans:()=>PAN_CATALOG.map(s=>s.id),set(s,p){activeSkin=s;activePan=p;},step(n){for(let i=0;i<n;i++)update(1/60);}};function loop(t){');
   r.respond({ status: 200, contentType: TYPES[path.extname(f)] || 'application/octet-stream', body });
 });
-await page.goto('https://pp.test/play', { waitUntil: 'networkidle2' });
+await page.goto('https://pp.test/play', { waitUntil: 'networkidle2', timeout: 90000 });
 for (let t = 0; t < 45; t++) { if (await page.evaluate(() => PPP3D.active && PPP3D.props.includes('pan'))) break; await sleep(1000); }
 await page.click('#startBtn'); await sleep(500);
 await page.evaluate(() => { window.__manual = true;  document.getElementById('goalsCard').classList.add('hidden'); });

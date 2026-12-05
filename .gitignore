@@ -24,3 +24,10 @@ _assets-src/
 # Raw textured Meshy exports (huge, baked output goes in assets/props/meshy-*.glb or avatars/)
 assets/props/Meshy_AI_*.glb
 avatars/Meshy_AI_*.glb
+
+# Session/reference drops — staging files, not deployment assets
+assets/props/THS-session-closure-context.glb
+avatars/CHEF_3D_CANONICAL_CONTEXT.md
+avatars/CHEF_3D_RECONCILIATION_CONTEXT.md
+avatars/HotSliceCreative_Brand_Guidelines.pdf
+avatars/chef-3d-asset-index*.md

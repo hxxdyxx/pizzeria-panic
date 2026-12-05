@@ -43,9 +43,18 @@ function parseEntries(raw) {
   return entries;
 }
 
-// Daily Challenge board: one key per UTC day (the server's date, so clients can't pick a day),
-// kept for 3 days. ?board=daily on GET, board: 'daily' on POST.
+// Daily Challenge board: one key per UTC day, kept for 3 days.
 const dailyKey = () => `ppp_daily:${new Date().toISOString().slice(0, 10)}`;
+
+// Weekly board: one key per ISO week (Mon–Sun UTC), kept for 8 days.
+function weeklyKey() {
+  const d = new Date();
+  // ISO week: Thu defines the year; shift to Mon-based week number
+  const thu = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 3 - ((d.getUTCDay() + 6) % 7)));
+  const yearStart = new Date(Date.UTC(thu.getUTCFullYear(), 0, 4));
+  const w = 1 + Math.round(((thu - yearStart) / 86400000 - 3 + ((yearStart.getUTCDay() + 6) % 7)) / 7);
+  return `ppp_weekly:${thu.getUTCFullYear()}-W${String(w).padStart(2, '0')}`;
+}
 
 async function topTen(key) {
   const raw = await redis('zrange', key, '0', '9', 'REV', 'WITHSCORES');
@@ -59,9 +68,10 @@ module.exports = async (req, res) => {
   }
   try {
     if (req.method === 'GET') {
-      const daily = req.query && req.query.board === 'daily';
+      const board = (req.query && req.query.board) || 'all';
       res.setHeader('Cache-Control', 'public, s-maxage=5, stale-while-revalidate=30');
-      res.status(200).json(await topTen(daily ? dailyKey() : KEY));
+      const key = board === 'daily' ? dailyKey() : board === 'weekly' ? weeklyKey() : KEY;
+      res.status(200).json(await topTen(key));
       return;
     }
     if (req.method === 'POST') {
@@ -77,10 +87,19 @@ module.exports = async (req, res) => {
       }
       const initials = String(body.initials || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 3) || 'AAA';
       const member = `${initials}|${Date.now()}|${Math.random().toString(36).slice(2, 8)}`;
-      const key = body.board === 'daily' ? dailyKey() : KEY;
+      const isDaily = body.board === 'daily';
+      const key = isDaily ? dailyKey() : KEY;
       await redis('zadd', key, String(score), member);
       await redis('zremrangebyrank', key, '0', String(-(KEEP + 1)));
-      if (key !== KEY) await redis('expire', key, String(3 * 86400));
+      if (isDaily) {
+        await redis('expire', key, String(3 * 86400));
+      } else {
+        // All-time runs also count on the weekly board
+        const wk = weeklyKey();
+        await redis('zadd', wk, String(score), member);
+        await redis('zremrangebyrank', wk, '0', String(-(KEEP + 1)));
+        await redis('expire', wk, String(8 * 86400));
+      }
       res.status(200).json(await topTen(key));
       return;
     }

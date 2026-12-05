@@ -383,7 +383,7 @@
     </div>
     <div id="leaderboardScreen" class="overlay hidden">
       <div class="leaderboardTitle">🏆 LEADERBOARD 🏆</div>
-      <div class="boardTabs"><button class="boardTab active" data-board="all">All-time</button><button class="boardTab" data-board="daily">Today's Daily</button></div>
+      <div class="boardTabs"><button class="boardTab active" data-board="all">All-time</button><button class="boardTab" data-board="weekly">This Week</button><button class="boardTab" data-board="daily">Today's Daily</button></div>
       <div class="boardWrap"><div class="boardHeader" id="boardHeaderMain">🍕 TOP CHEFS 🍕</div><ol class="boardList" id="boardListMain"><li class="boardEmpty">Loading…</li></ol></div>
       <button class="btn" id="closeBoardBtn" style="margin-top:18px;">Back</button>
       <div class="brandCredit">A Hot Slice Creative Game · <a href="https://www.1hotslice.com" target="_blank" rel="noopener">1HOTSLICE.COM</a> · <a href="https://instagram.com/1hotslice" target="_blank" rel="noopener">@1hotslice</a></div>
@@ -2339,8 +2339,9 @@
     shareImgBtn.disabled=false;shareImgBtn.textContent=prevText;
   });
   function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-  async function fetchLeaderboard(daily){
-    try{const r=await fetch('/api/leaderboard'+(daily?'?board=daily':''));if(!r.ok)return null;return await r.json();}catch(e){return null;}
+  async function fetchLeaderboard(board){
+    const q=board==='daily'?'?board=daily':board==='weekly'?'?board=weekly':'';
+    try{const r=await fetch('/api/leaderboard'+q);if(!r.ok)return null;return await r.json();}catch(e){return null;}
   }
   function renderBoard(el,entries){
     el.innerHTML='';
@@ -2353,14 +2354,14 @@
       el.appendChild(li);
     });
   }
-  async function showBoard(daily){
-    document.querySelectorAll('.boardTab').forEach(b=>b.classList.toggle('active',(b.dataset.board==='daily')===daily));
-    document.getElementById('boardHeaderMain').textContent=daily?'📅 TODAY\'S DAILY 📅':'🍕 TOP CHEFS 🍕';
+  async function showBoard(board){
+    document.querySelectorAll('.boardTab').forEach(b=>b.classList.toggle('active',b.dataset.board===board));
+    document.getElementById('boardHeaderMain').textContent=board==='daily'?'📅 TODAY\'S DAILY 📅':board==='weekly'?'📆 THIS WEEK 📆':'🍕 TOP CHEFS 🍕';
     boardListMain.innerHTML='<li class="boardEmpty">Loading…</li>';
-    renderBoard(boardListMain,await fetchLeaderboard(daily));
+    renderBoard(boardListMain,await fetchLeaderboard(board));
   }
-  document.querySelectorAll('.boardTab').forEach(b=>b.addEventListener('click',()=>showBoard(b.dataset.board==='daily')));
-  viewBoardBtn.addEventListener('click',()=>{startScreen.classList.add('hidden');leaderboardScreen.classList.remove('hidden');showBoard(false);});
+  document.querySelectorAll('.boardTab').forEach(b=>b.addEventListener('click',()=>showBoard(b.dataset.board)));
+  viewBoardBtn.addEventListener('click',()=>{startScreen.classList.add('hidden');leaderboardScreen.classList.remove('hidden');showBoard('all');});
   closeBoardBtn.addEventListener('click',()=>{leaderboardScreen.classList.add('hidden');startScreen.classList.remove('hidden');rotateTipLine();});
   submitScoreBtn.addEventListener('click',async()=>{
     const initials=(initialsInput.value||'AAA').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,3)||'AAA';
