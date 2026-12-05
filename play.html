@@ -7,6 +7,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
 <script type="importmap">{"imports":{"three":"/vendor/three/three.module.min.js"}}</script>
+<!-- AdSense — replace PLACEHOLDER with your ca-pub-XXXXXXXXXXXXXXXX once approved -->
+<script>window.adBreak=window.adConfig=function(o){if(o&&o.onReady)o.onReady();};</script>
+<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-PLACEHOLDER" crossorigin="anonymous"></script>
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png">
@@ -448,6 +451,7 @@
         <div class="continueSub" id="continueSub"></div>
         <div class="continueRing" id="continueRing" aria-hidden="true"><svg viewBox="0 0 84 84"><circle class="track" cx="42" cy="42" r="35"/><circle class="bar" cx="42" cy="42" r="35"/></svg><span id="continueCount">6</span></div>
         <button class="btn playBtn" id="continueBtn">Continue · 🍕 50</button>
+        <button class="btn" id="watchAdBtn" style="background:transparent;border:2px solid var(--glow);color:var(--glow);display:none;margin-top:2px;">▶ Watch Ad to Continue</button>
         <div class="continueCoins" id="continueCoins"></div>
         <button class="textLink" id="continueNoBtn">No thanks, end the shift</button>
       </div>
@@ -2117,14 +2121,23 @@
   // Continue: once per run, for coins, offered when the run ends and before the results (so score,
   // coins and the leaderboard only count the final total). Back in with CONTINUE_LIVES and a short breather.
   const CONTINUE_COST=50,CONTINUE_LIVES=3,CONTINUE_SECS=6;
-  const continueScreen=document.getElementById('continueScreen'),continueBtn=document.getElementById('continueBtn'),continueNoBtn=document.getElementById('continueNoBtn'),continueRing=document.getElementById('continueRing'),continueCount=document.getElementById('continueCount'),continueSub=document.getElementById('continueSub'),continueCoins=document.getElementById('continueCoins');
-  let continueUsed=false,continueTick=null,continueLeft=0;
-  function canContinue(){return !continueUsed&&coins>=CONTINUE_COST&&state==='ending';}
+  const continueScreen=document.getElementById('continueScreen'),continueBtn=document.getElementById('continueBtn'),continueNoBtn=document.getElementById('continueNoBtn'),continueRing=document.getElementById('continueRing'),continueCount=document.getElementById('continueCount'),continueSub=document.getElementById('continueSub'),continueCoins=document.getElementById('continueCoins'),watchAdBtn=document.getElementById('watchAdBtn');
+  let continueUsed=false,continueTick=null,continueLeft=0,adContinueAvail=false;
+
+  // Wire AdSense H5 Games Ad Placement API
+  adConfig({preloadAdBreaks:'on',sound:'off',onReady:function(){adContinueAvail=true;}});
+
+  function canContinue(){return !continueUsed&&state==='ending'&&(coins>=CONTINUE_COST||adContinueAvail);}
+  function canCoinContinue(){return coins>=CONTINUE_COST;}
   function offerContinue(){
     hideGoalsCard();tutorialToast.classList.add('hidden');tutorialTimer=0;
     continueLeft=CONTINUE_SECS;continueCount.textContent=continueLeft;
     continueSub.textContent='Score '+score+' kept · back in with '+'🍕'.repeat(CONTINUE_LIVES);
-    continueBtn.textContent='Continue · 🍕 '+CONTINUE_COST;continueCoins.textContent='You have '+coins+' coins';
+    const hasCoin=canCoinContinue();
+    continueBtn.textContent='Continue · 🍕 '+CONTINUE_COST;
+    continueBtn.disabled=!hasCoin;continueBtn.style.opacity=hasCoin?'':'0.45';
+    continueCoins.textContent='You have '+coins+' coins';
+    watchAdBtn.style.display=adContinueAvail?'':'none';
     continueRing.style.setProperty('--secs',CONTINUE_SECS+'s');continueRing.classList.remove('run');void continueRing.offsetWidth;continueRing.classList.add('run');
     continueScreen.classList.remove('hidden');
     clearInterval(continueTick);
@@ -2132,8 +2145,32 @@
   }
   function closeContinue(){clearInterval(continueTick);continueTick=null;continueScreen.classList.add('hidden');}
   function declineContinue(){if(continueScreen.classList.contains('hidden'))return;closeContinue();finishGameOver();}
+  function grantAdContinue(){
+    closeContinue();ensureAudio();
+    continueUsed=true;adContinueAvail=false;
+    lives=CONTINUE_LIVES;fallers=[];spawnTimer=1.6;comboSilentReset();
+    state='playing';pauseBtn.classList.remove('hidden');
+    updateHud();sfxPowerup();fx3d('celebrate');
+    queueBigText('BACK ON THE LINE!','#F2C14E',1.5,'level');
+    spawnBurst(panX,panY-0.2,'#F2C14E',22,true,1.2);
+  }
+  function watchAdContinue(){
+    if(!adContinueAvail||continueUsed)return;
+    adBreak({type:'reward',name:'continue',
+      beforeReward:function(show){show();},
+      adViewed:function(){grantAdContinue();},
+      adDismissed:function(){},
+      adBreakDone:function(info){
+        if(['noAdPreloaded','frequencyCapped','other'].includes(info.breakStatus)){
+          adContinueAvail=false;watchAdBtn.style.display='none';
+          if(!canCoinContinue())declineContinue();
+        }
+      }
+    });
+  }
+  watchAdBtn.addEventListener('click',watchAdContinue);
   function acceptContinue(){
-    if(continueScreen.classList.contains('hidden')||!canContinue())return;
+    if(continueScreen.classList.contains('hidden')||!canCoinContinue())return;
     closeContinue();ensureAudio();
     addCoins(-CONTINUE_COST);continueUsed=true;
     lives=CONTINUE_LIVES;fallers=[];spawnTimer=1.6;comboSilentReset();
