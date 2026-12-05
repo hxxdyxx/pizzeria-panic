@@ -786,7 +786,7 @@ function init() {
     });
     [CLIPS.greet, CLIPS.gameover].forEach(n => { const a = popeyeActions[n]; if (a) { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; } });
     popeyeFadeTo(CLIPS.greet in popeyeActions ? CLIPS.greet : CLIPS.idle, 0);
-    popeyeRoot.visible = false;
+    popeyeRoot.visible = lastSkinKey === 'popeye';
     chefInner.add(popeyeRoot);
   }, undefined, () => {});
 
