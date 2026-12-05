@@ -461,9 +461,9 @@ function init() {
   // z = depth (the counter front is about -3.75, the wall -5.5), ry = turn toward the camera.
   const WORLDS = {
     kitchen: { wall: brickTex, floor: floorTex, counter: '#5a3520', top: '#e8dcc4', window: true, lamps: true, lights: false, night: 1, props: [
-      { f: 'meshy-fryer.glb', h: 1.4, xf: 0.1, y: 1.36, z: -3.2, ry: 0.2 },
-      { f: 'meshy-shelf.glb', h: 2.2, xf: 0.52, y: 1.36, z: -4.9, ry: -0.1 },
-      { f: 'meshy-fridge.glb', h: 2.3, xf: 0.84, y: 1.36, z: -4.7, ry: 0.15 }] },
+      { f: 'meshy-fryer.glb', h: 1.6, xf: 0.05, y: 1.36, z: -4.65, ry: 0.2 },
+      { f: 'meshy-shelf.glb', h: 2.5, xf: 0.44, y: 1.36, z: -5.05, ry: -0.1 },
+      { f: 'meshy-fridge.glb', h: 2.5, xf: 0.70, y: 1.36, z: -4.85, ry: 0.15 }] },
     boardwalk: { wall: plankTex, floor: boardTex, counter: '#2f6f73', top: '#f3e6c8', window: true, sea: true, lamps: true, lights: false, night: 0.45, props: [
       { f: 'meshy-umbrella.glb', h: 2.4, xf: 0.55, y: 1.36, z: -4.95, ry: 0.3 },
       { f: 'meshy-surfboard.glb', h: 2.2, xf: 0.76, y: 1.36, z: -4.7, ry: -0.3 },
@@ -622,7 +622,7 @@ function init() {
   const growGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: '#2E8B57', blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
   growGlow.renderOrder = -1; scene.add(growGlow);
   let mixer = null, actions = {}, current = null, chefModelHeight = 1, bones = {}, chefOutline = null, chefMat = null, chefRoot = null;
-  let popeyeRoot = null, popeyeModelHeight = 1;
+  let popeyeRoot = null, popeyeModelHeight = 1, popeyeBaseY = 0;
 
   // ---------- state for procedural moves ----------
   const fx = { stumble: 0, stumbleDir: 1, miss: 0, celebrate: 0, flash: 0, flashColor: new THREE.Color(), greet: 2.2, lastState: '' };
@@ -760,7 +760,8 @@ function init() {
     popeyeRoot.traverse(o => { if (o.isMesh) { o.material = propMat; o.frustumCulled = false; } });
     const box = new THREE.Box3().setFromObject(popeyeRoot);
     popeyeModelHeight = box.max.y - box.min.y || 1;
-    popeyeRoot.position.y = -box.min.y;
+    popeyeBaseY = -box.min.y;
+    popeyeRoot.position.y = popeyeBaseY;
     popeyeRoot.visible = false;
     chefInner.add(popeyeRoot);
   }, undefined, () => {});
@@ -865,8 +866,22 @@ function init() {
       if (actions[CLIPS.run]) actions[CLIPS.run].timeScale = v.isSprinting ? 1.9 : 1.15;
       mixer.update(dt);
     } else {
+      // Popeye: procedural animation (no skeleton)
       if (st !== fx.lastState) { if (st === 'start') fx.greet = 2.2; fx.lastState = st; }
       fx.greet = Math.max(0, fx.greet - dt);
+      if (popeyeRoot) {
+        const bobRate = v.isRunning ? 7.5 : 2.0;
+        const bobAmp = (v.isRunning ? 0.038 : 0.015) * popeyeModelHeight;
+        const phase = now * bobRate;
+        // Bob up/down
+        popeyeRoot.position.y = popeyeBaseY + Math.sin(phase) * bobAmp;
+        // Lean toward direction of movement while running
+        const targetLean = v.isRunning ? -v.facing * (v.isSprinting ? 0.32 : 0.18) : 0;
+        popeyeRoot.rotation.z += (targetLean - popeyeRoot.rotation.z) * Math.min(1, dt * 7);
+        // Arm swing: rock the whole model on the z axis while running (fake stride)
+        if (v.isRunning) popeyeRoot.rotation.x = Math.sin(phase * 0.5) * 0.08;
+        else popeyeRoot.rotation.x += (0 - popeyeRoot.rotation.x) * Math.min(1, dt * 6);
+      }
     }
 
     // Placement: feet on the floor at bodyX, a bit behind the pan
@@ -883,8 +898,10 @@ function init() {
     if (fx.celebrate > 0) { const t = 1.3 - fx.celebrate; hop = t < 0.45 ? Math.sin(t / 0.45 * Math.PI) * height * 0.22 : 0; fx.celebrate -= dt; }
     if (fx.stumble > 0) { roll += Math.sin(fx.stumble * 26) * 0.28 * Math.min(1, fx.stumble / 0.7) * fx.stumbleDir; fx.stumble -= dt; }
     if (fx.miss > 0) { roll += Math.sin(fx.miss * 30) * 0.08 * (fx.miss / 0.5); fx.miss -= dt; }
-    chef.position.set(_out.x, floorY + hop, chefZ);
-    lastChefFeet.set(_out.x, floorY, chefZ); lastChefHeight = height; lastGroundTop = v.groundTop;
+    // Popeye's T-pose arms sit at ~54% of his height from feet — raise him so they meet the pan.
+    const chefY = isPopeye ? panPos.y - height * 0.54 : floorY;
+    chef.position.set(_out.x, chefY + hop, chefZ);
+    lastChefFeet.set(_out.x, chefY, chefZ); lastChefHeight = height; lastGroundTop = v.groundTop;
     chefInner.scale.set(s * (1 + sq * 0.12), s * (1 - sq * 0.16), s * (1 + sq * 0.12));
     const targetYaw = st === 'playing' && v.isRunning ? v.facing * (v.isSprinting ? 0.8 : 0.55) : 0;
     yaw += (targetYaw - yaw) * Math.min(1, dt * 10);
