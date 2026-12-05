@@ -780,7 +780,10 @@ function init() {
       });
     });
     popeyeMixer = new THREE.AnimationMixer(root);
-    gltf.animations.forEach(clip => { popeyeActions[clip.name] = popeyeMixer.clipAction(clip); });
+    gltf.animations.forEach(clip => {
+      const name = clip.name.replace(/_Armature$/, '');
+      popeyeActions[name] = popeyeMixer.clipAction(clip);
+    });
     [CLIPS.greet, CLIPS.gameover].forEach(n => { const a = popeyeActions[n]; if (a) { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; } });
     popeyeFadeTo(CLIPS.greet in popeyeActions ? CLIPS.greet : CLIPS.idle, 0);
     popeyeRoot.visible = false;
