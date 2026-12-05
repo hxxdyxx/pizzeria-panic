@@ -622,7 +622,8 @@ function init() {
   const growGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: '#2E8B57', blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
   growGlow.renderOrder = -1; scene.add(growGlow);
   let mixer = null, actions = {}, current = null, chefModelHeight = 1, bones = {}, chefOutline = null, chefMat = null, chefRoot = null;
-  let popeyeRoot = null, popeyeModelHeight = 1, popeyeBaseY = 0;
+  let popeyeRoot = null, popeyeModelHeight = 1;
+  let popeyeMixer = null, popeyeActions = {}, popeyeCurrent = null;
 
   // ---------- state for procedural moves ----------
   const fx = { stumble: 0, stumbleDir: 1, miss: 0, celebrate: 0, flash: 0, flashColor: new THREE.Color(), greet: 2.2, lastState: '' };
@@ -660,6 +661,13 @@ function init() {
     next.reset().setEffectiveWeight(1).fadeIn(dur).play();
     if (current) current.fadeOut(dur);
     current = next;
+  }
+  function popeyeFadeTo(name, dur = 0.25) {
+    const next = popeyeActions[name];
+    if (!next || next === popeyeCurrent) return;
+    next.reset().setEffectiveWeight(1).fadeIn(dur).play();
+    if (popeyeCurrent) popeyeCurrent.fadeOut(dur);
+    popeyeCurrent = next;
   }
 
   // Simple aim IK: rotate bone so the direction to its child points at target.
@@ -755,13 +763,26 @@ function init() {
     loadProps();
   }, undefined, err => { console.warn('Chef model failed to load, staying 2D', err); });
 
-  loader.load('/avatars/popeye-3d.glb', gltf => {
-    popeyeRoot = gltf.scene;
-    popeyeRoot.traverse(o => { if (o.isMesh) { o.material = propMat; o.frustumCulled = false; } });
-    const box = new THREE.Box3().setFromObject(popeyeRoot);
+  loader.load('/avatars/popeye-rigged.glb', gltf => {
+    const root = gltf.scene;
+    root.traverse(o => { if (o.isMesh) o.frustumCulled = false; });
+    root.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(root);
     popeyeModelHeight = box.max.y - box.min.y || 1;
-    popeyeBaseY = -box.min.y;
-    popeyeRoot.position.y = popeyeBaseY;
+    root.position.y = -box.min.y;
+    popeyeRoot = root;
+    // Strip root motion — same treatment as Pietro
+    gltf.animations.forEach(clip => {
+      clip.tracks = clip.tracks.filter(t => {
+        if (t.name.endsWith('.quaternion')) return true;
+        if (/^Hips\.position$/.test(t.name)) { const v = t.values, x0 = v[0], z0 = v[2]; for (let i = 0; i < v.length; i += 3) { v[i] = x0; v[i + 2] = z0; } return true; }
+        return false;
+      });
+    });
+    popeyeMixer = new THREE.AnimationMixer(root);
+    gltf.animations.forEach(clip => { popeyeActions[clip.name] = popeyeMixer.clipAction(clip); });
+    [CLIPS.greet, CLIPS.gameover].forEach(n => { const a = popeyeActions[n]; if (a) { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; } });
+    popeyeFadeTo(CLIPS.greet in popeyeActions ? CLIPS.greet : CLIPS.idle, 0);
     popeyeRoot.visible = false;
     chefInner.add(popeyeRoot);
   }, undefined, () => {});
@@ -850,7 +871,7 @@ function init() {
   let ikL = 1, ikR = 1, yaw = 0;
   function updateChef(v, dt, panPos, panR) {
     const isPopeye = lastSkinKey === 'popeye';
-    if (!mixer && !isPopeye) return;
+    if (!mixer && !(isPopeye && popeyeMixer)) return;
     const st = v.state;
     if (mixer && !isPopeye) {
       // Clip selection
@@ -865,23 +886,19 @@ function init() {
       fadeTo(want, want === CLIPS.run ? 0.15 : 0.3);
       if (actions[CLIPS.run]) actions[CLIPS.run].timeScale = v.isSprinting ? 1.9 : 1.15;
       mixer.update(dt);
-    } else {
-      // Popeye: procedural animation (no skeleton)
+    } else if (popeyeMixer) {
+      // Popeye rigged: same clip selection as Pietro
+      let want;
+      if (st === 'ending' || st === 'gameover') want = CLIPS.gameover;
+      else if (st === 'playing') want = v.isRunning ? CLIPS.run : CLIPS.idle;
+      else if (st === 'paused') want = v.pauseTime > 29 ? CLIPS.impatient : CLIPS.idle;
+      else want = fx.greet > 0 ? CLIPS.greet : CLIPS.idle;
       if (st !== fx.lastState) { if (st === 'start') fx.greet = 2.2; fx.lastState = st; }
       fx.greet = Math.max(0, fx.greet - dt);
-      if (popeyeRoot) {
-        const bobRate = v.isRunning ? 7.5 : 2.0;
-        const bobAmp = (v.isRunning ? 0.038 : 0.015) * popeyeModelHeight;
-        const phase = performance.now() / 1000 * bobRate;
-        // Bob up/down
-        popeyeRoot.position.y = popeyeBaseY + Math.sin(phase) * bobAmp;
-        // Lean toward direction of movement while running
-        const targetLean = v.isRunning ? -v.facing * (v.isSprinting ? 0.32 : 0.18) : 0;
-        popeyeRoot.rotation.z += (targetLean - popeyeRoot.rotation.z) * Math.min(1, dt * 7);
-        // Arm swing: rock the whole model on the z axis while running (fake stride)
-        if (v.isRunning) popeyeRoot.rotation.x = Math.sin(phase * 0.5) * 0.08;
-        else popeyeRoot.rotation.x += (0 - popeyeRoot.rotation.x) * Math.min(1, dt * 6);
-      }
+      if (!popeyeActions[want]) want = CLIPS.idle;
+      popeyeFadeTo(want, want === CLIPS.run ? 0.15 : 0.3);
+      if (popeyeActions[CLIPS.run]) popeyeActions[CLIPS.run].timeScale = v.isSprinting ? 1.9 : 1.15;
+      popeyeMixer.update(dt);
     }
 
     // Placement: feet on the floor at bodyX, a bit behind the pan
@@ -898,8 +915,7 @@ function init() {
     if (fx.celebrate > 0) { const t = 1.3 - fx.celebrate; hop = t < 0.45 ? Math.sin(t / 0.45 * Math.PI) * height * 0.22 : 0; fx.celebrate -= dt; }
     if (fx.stumble > 0) { roll += Math.sin(fx.stumble * 26) * 0.28 * Math.min(1, fx.stumble / 0.7) * fx.stumbleDir; fx.stumble -= dt; }
     if (fx.miss > 0) { roll += Math.sin(fx.miss * 30) * 0.08 * (fx.miss / 0.5); fx.miss -= dt; }
-    // Popeye's T-pose arms sit at ~54% of his height from feet — raise him so they meet the pan.
-    const chefY = isPopeye ? panPos.y - height * 0.54 : floorY;
+    const chefY = floorY;
     chef.position.set(_out.x, chefY + hop, chefZ);
     lastChefFeet.set(_out.x, chefY, chefZ); lastChefHeight = height; lastGroundTop = v.groundTop;
     chefInner.scale.set(s * (1 + sq * 0.12), s * (1 - sq * 0.16), s * (1 + sq * 0.12));
@@ -923,8 +939,10 @@ function init() {
     _hl.set(panPos.x + lSide * panR * 0.92, panPos.y - panR * 0.08, panPos.z - panR * 0.12);
     if (waving) _hr.set(_out.x - lSide * height * 0.35 + Math.sin(v.glowT * 18) * height * 0.08, floorY + height * 1.05, chefZ + 0.2);
     else _hr.set(panPos.x - lSide * panR * 0.92, panPos.y - panR * 0.08, panPos.z - panR * 0.12);
-    aim(bones.LeftArm, bones.LeftForeArm, _hl, ikL); aim(bones.LeftForeArm, bones.LeftHand, _hl, ikL);
-    aim(bones.RightArm, bones.RightForeArm, _hr, ikR); aim(bones.RightForeArm, bones.RightHand, _hr, ikR);
+    if (!isPopeye) {
+      aim(bones.LeftArm, bones.LeftForeArm, _hl, ikL); aim(bones.LeftForeArm, bones.LeftHand, _hl, ikL);
+      aim(bones.RightArm, bones.RightForeArm, _hr, ikR); aim(bones.RightForeArm, bones.RightHand, _hr, ikR);
+    }
 
     // Rim tint: skin accent color, green while big, flash on hits and milestones
     applySkin(v);
