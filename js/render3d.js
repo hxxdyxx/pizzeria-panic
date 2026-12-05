@@ -461,9 +461,9 @@ function init() {
   // z = depth (the counter front is about -3.75, the wall -5.5), ry = turn toward the camera.
   const WORLDS = {
     kitchen: { wall: brickTex, floor: floorTex, counter: '#5a3520', top: '#e8dcc4', window: true, lamps: true, lights: false, night: 1, props: [
-      { f: 'meshy-fryer.glb', h: 1.4, xf: 0.08, y: 1.36, z: -4.75, ry: 0.25 },
-      { f: 'meshy-shelf.glb', h: 2.2, xf: 0.35, y: 1.36, z: -4.95, ry: -0.15 },
-      { f: 'meshy-fridge.glb', h: 2.3, xf: 0.65, y: 1.36, z: -4.9, ry: 0.2 }] },
+      { f: 'meshy-fryer.glb', h: 1.4, xf: 0.1, y: 1.36, z: -3.2, ry: 0.2 },
+      { f: 'meshy-shelf.glb', h: 2.2, xf: 0.52, y: 1.36, z: -4.9, ry: -0.1 },
+      { f: 'meshy-fridge.glb', h: 2.3, xf: 0.84, y: 1.36, z: -4.7, ry: 0.15 }] },
     boardwalk: { wall: plankTex, floor: boardTex, counter: '#2f6f73', top: '#f3e6c8', window: true, sea: true, lamps: true, lights: false, night: 0.45, props: [
       { f: 'meshy-umbrella.glb', h: 2.4, xf: 0.55, y: 1.36, z: -4.95, ry: 0.3 },
       { f: 'meshy-surfboard.glb', h: 2.2, xf: 0.76, y: 1.36, z: -4.7, ry: -0.3 },
@@ -621,7 +621,8 @@ function init() {
   const chefShadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), shadowMat); chefShadow.rotation.x = -Math.PI / 2; scene.add(chefShadow);
   const growGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: '#2E8B57', blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
   growGlow.renderOrder = -1; scene.add(growGlow);
-  let mixer = null, actions = {}, current = null, chefModelHeight = 1, bones = {}, chefOutline = null, chefMat = null;
+  let mixer = null, actions = {}, current = null, chefModelHeight = 1, bones = {}, chefOutline = null, chefMat = null, chefRoot = null;
+  let popeyeRoot = null, popeyeModelHeight = 1;
 
   // ---------- state for procedural moves ----------
   const fx = { stumble: 0, stumbleDir: 1, miss: 0, celebrate: 0, flash: 0, flashColor: new THREE.Color(), greet: 2.2, lastState: '' };
@@ -703,10 +704,16 @@ function init() {
   }
   function applySkin(v) {
     const key = v.skinId || 'classic';
-    if (key === lastSkinKey || !v.skin) return;
+    if (key === lastSkinKey) return;
     lastSkinKey = key;
-    SKIN.on.value = key === 'classic' ? 0 : 1;
-    SKIN.hat.value.set(v.skin.hatTop); SKIN.sd.value.set(v.skin.stripeDark); SKIN.sl.value.set(v.skin.stripeLight); SKIN.pants.value.set(v.skin.pantsL);
+    const isPopeye = key === 'popeye';
+    if (chefRoot) chefRoot.visible = !isPopeye;
+    if (chefOutline) chefOutline.visible = !isPopeye;
+    if (popeyeRoot) popeyeRoot.visible = isPopeye;
+    if (!isPopeye && v.skin) {
+      SKIN.on.value = key === 'classic' ? 0 : 1;
+      SKIN.hat.value.set(v.skin.hatTop); SKIN.sd.value.set(v.skin.stripeDark); SKIN.sl.value.set(v.skin.stripeLight); SKIN.pants.value.set(v.skin.pantsL);
+    }
   }
 
   loader.load('/avatars/chef-3d-game.glb', gltf => {
@@ -727,6 +734,7 @@ function init() {
     const box = new THREE.Box3().setFromObject(root);
     chefModelHeight = box.max.y - box.min.y || 1;
     root.position.y = -box.min.y;
+    chefRoot = root;
     chefInner.add(root);
     // Strip root motion so clips play in place; keep only rotations + Hips height.
     gltf.animations.forEach(clip => {
@@ -746,6 +754,16 @@ function init() {
     api.active = true;
     loadProps();
   }, undefined, err => { console.warn('Chef model failed to load, staying 2D', err); });
+
+  loader.load('/avatars/popeye-3d.glb', gltf => {
+    popeyeRoot = gltf.scene;
+    popeyeRoot.traverse(o => { if (o.isMesh) { o.material = propMat; o.frustumCulled = false; } });
+    const box = new THREE.Box3().setFromObject(popeyeRoot);
+    popeyeModelHeight = box.max.y - box.min.y || 1;
+    popeyeRoot.position.y = -box.min.y;
+    popeyeRoot.visible = false;
+    chefInner.add(popeyeRoot);
+  }, undefined, () => {});
 
   // ---------- tiers + fps watchdog ----------
   function setTier(t) {
@@ -830,20 +848,26 @@ function init() {
   const _hl = new THREE.Vector3(), _hr = new THREE.Vector3(), _pan = new THREE.Vector3();
   let ikL = 1, ikR = 1, yaw = 0;
   function updateChef(v, dt, panPos, panR) {
-    if (!mixer) return;
+    const isPopeye = lastSkinKey === 'popeye';
+    if (!mixer && !isPopeye) return;
     const st = v.state;
-    // Clip selection
-    let want;
-    if (st === 'ending' || st === 'gameover') want = CLIPS.gameover;
-    else if (st === 'playing') want = v.isRunning ? CLIPS.run : CLIPS.idle;
-    else if (st === 'paused') want = v.pauseTime > 29 ? CLIPS.impatient : CLIPS.idle;
-    else want = fx.greet > 0 ? CLIPS.greet : CLIPS.idle;
-    if (st !== fx.lastState) { if (st === 'start') fx.greet = 2.2; fx.lastState = st; }
-    fx.greet = Math.max(0, fx.greet - dt);
-    if (!actions[want]) want = CLIPS.idle;
-    fadeTo(want, want === CLIPS.run ? 0.15 : 0.3);
-    if (actions[CLIPS.run]) actions[CLIPS.run].timeScale = v.isSprinting ? 1.9 : 1.15;
-    mixer.update(dt);
+    if (mixer && !isPopeye) {
+      // Clip selection
+      let want;
+      if (st === 'ending' || st === 'gameover') want = CLIPS.gameover;
+      else if (st === 'playing') want = v.isRunning ? CLIPS.run : CLIPS.idle;
+      else if (st === 'paused') want = v.pauseTime > 29 ? CLIPS.impatient : CLIPS.idle;
+      else want = fx.greet > 0 ? CLIPS.greet : CLIPS.idle;
+      if (st !== fx.lastState) { if (st === 'start') fx.greet = 2.2; fx.lastState = st; }
+      fx.greet = Math.max(0, fx.greet - dt);
+      if (!actions[want]) want = CLIPS.idle;
+      fadeTo(want, want === CLIPS.run ? 0.15 : 0.3);
+      if (actions[CLIPS.run]) actions[CLIPS.run].timeScale = v.isSprinting ? 1.9 : 1.15;
+      mixer.update(dt);
+    } else {
+      if (st !== fx.lastState) { if (st === 'start') fx.greet = 2.2; fx.lastState = st; }
+      fx.greet = Math.max(0, fx.greet - dt);
+    }
 
     // Placement: feet on the floor at bodyX, a bit behind the pan
     const grow = v.growActive ? 1.25 : 1;
@@ -852,7 +876,7 @@ function init() {
     // Chibi proportions: hands sit low, so size the Chef from screen width (the 2D
     // sprite was 0.25W tall) and keep the pan at chest height in front of him.
     const height = 0.34 * Math.min(W, H) * k * grow;
-    const s = height / chefModelHeight;
+    const s = height / (isPopeye && popeyeModelHeight ? popeyeModelHeight : chefModelHeight);
     // Procedural squash/stretch (catch), hop (celebrate), wobble (stumble, miss)
     const sq = v.squash || 0;
     let hop = 0, roll = 0;
