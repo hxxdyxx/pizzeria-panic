@@ -1423,11 +1423,13 @@
       // Bottom segments are anchored to 0 — stack must stay on the pan
       const anchor=Math.max(0,1-i/4);
       const target=baseTarget*(1-anchor);
-      const springK=52*Math.max(0.45,1-heightMult*0.3);
-      const damping=5.5*Math.max(0.55,1-heightMult*0.2);
+      const springK=36*Math.max(0.35,1-heightMult*0.3);
+      const damping=3.8*Math.max(0.4,1-heightMult*0.2);
       // Max sway: 0 at bottom, up to ±0.9 at the very top of a tall stack
-      const amp=heightT*0.6*(1+heightMult*0.5);
-      const force=springK*(target-segSway[i])-damping*segVel[i];
+      const amp=heightT*1.0*(1+heightMult*0.6);
+      // Wind adds direct sway force on top segments
+      const windPush=windActive?windForce*windEnvelope()*heightT*18:0;
+      const force=springK*(target-segSway[i])-damping*segVel[i]+windPush;
       segVel[i]+=force*dt;
       segSway[i]=clamp(segSway[i]+segVel[i]*dt,-amp,amp);
     }

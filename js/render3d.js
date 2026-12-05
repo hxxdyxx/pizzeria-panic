@@ -461,9 +461,8 @@ function init() {
   // z = depth (the counter front is about -3.75, the wall -5.5), ry = turn toward the camera.
   const WORLDS = {
     kitchen: { wall: brickTex, floor: floorTex, counter: '#5a3520', top: '#e8dcc4', window: true, lamps: true, lights: false, night: 1, props: [
-      { f: 'meshy-fryer.glb', h: 1.6, xf: 0.05, y: 1.36, z: -4.65, ry: 0.2 },
-      { f: 'meshy-shelf.glb', h: 2.5, xf: 0.44, y: 1.36, z: -5.05, ry: -0.1 },
-      { f: 'meshy-fridge.glb', h: 2.5, xf: 0.70, y: 1.36, z: -4.85, ry: 0.15 }] },
+      { f: 'meshy-fryer.glb', h: 1.6, xf: 0.68, y: 1.36, z: -5.1, ry: 0.2 },
+      { f: 'meshy-fridge.glb', h: 2.5, xf: 0.88, y: 1.36, z: -5.3, ry: 0.15 }] },
     boardwalk: { wall: plankTex, floor: boardTex, counter: '#2f6f73', top: '#f3e6c8', window: true, sea: true, lamps: true, lights: false, night: 0.45, props: [
       { f: 'meshy-umbrella.glb', h: 2.4, xf: 0.55, y: 1.36, z: -4.95, ry: 0.3 },
       { f: 'meshy-surfboard.glb', h: 2.2, xf: 0.76, y: 1.36, z: -4.7, ry: -0.3 },
@@ -622,7 +621,7 @@ function init() {
   const growGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: '#2E8B57', blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
   growGlow.renderOrder = -1; scene.add(growGlow);
   let mixer = null, actions = {}, current = null, chefModelHeight = 1, bones = {}, chefOutline = null, chefMat = null, chefRoot = null;
-  let popeyeRoot = null, popeyeModelHeight = 1;
+  let popeyeRoot = null, popeyeModelHeight = 1, popeyeBobT = 0;
   let popeyeMixer = null, popeyeActions = {}, popeyeCurrent = null;
 
   // ---------- state for procedural moves ----------
@@ -770,6 +769,7 @@ function init() {
     const box = new THREE.Box3().setFromObject(root);
     popeyeModelHeight = box.max.y - box.min.y || 1;
     root.position.y = -box.min.y;
+    root.userData._minY = box.min.y;
     popeyeRoot = root;
     // Strip root motion — same treatment as Pietro
     gltf.animations.forEach(clip => {
@@ -779,13 +779,8 @@ function init() {
         return false;
       });
     });
-    popeyeMixer = new THREE.AnimationMixer(root);
-    gltf.animations.forEach(clip => {
-      const name = clip.name.replace(/_Armature$/, '');
-      popeyeActions[name] = popeyeMixer.clipAction(clip);
-    });
-    [CLIPS.greet, CLIPS.gameover].forEach(n => { const a = popeyeActions[n]; if (a) { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; } });
-    popeyeFadeTo(CLIPS.greet in popeyeActions ? CLIPS.greet : CLIPS.idle, 0);
+    // No skeleton — static mesh with procedural animation
+    popeyeMixer = null;
     popeyeRoot.visible = lastSkinKey === 'popeye';
     chefInner.add(popeyeRoot);
   }, undefined, () => {});
@@ -874,7 +869,7 @@ function init() {
   let ikL = 1, ikR = 1, yaw = 0;
   function updateChef(v, dt, panPos, panR) {
     const isPopeye = lastSkinKey === 'popeye';
-    if (!mixer && !(isPopeye && popeyeMixer)) return;
+    if (!mixer && !isPopeye) return;
     const st = v.state;
     if (mixer && !isPopeye) {
       // Clip selection
@@ -889,19 +884,15 @@ function init() {
       fadeTo(want, want === CLIPS.run ? 0.15 : 0.3);
       if (actions[CLIPS.run]) actions[CLIPS.run].timeScale = v.isSprinting ? 1.9 : 1.15;
       mixer.update(dt);
-    } else if (popeyeMixer) {
-      // Popeye rigged: same clip selection as Pietro
-      let want;
-      if (st === 'ending' || st === 'gameover') want = CLIPS.gameover;
-      else if (st === 'playing') want = v.isRunning ? CLIPS.run : CLIPS.idle;
-      else if (st === 'paused') want = v.pauseTime > 29 ? CLIPS.impatient : CLIPS.idle;
-      else want = fx.greet > 0 ? CLIPS.greet : CLIPS.idle;
-      if (st !== fx.lastState) { if (st === 'start') fx.greet = 2.2; fx.lastState = st; }
-      fx.greet = Math.max(0, fx.greet - dt);
-      if (!popeyeActions[want]) want = CLIPS.idle;
-      popeyeFadeTo(want, want === CLIPS.run ? 0.15 : 0.3);
-      if (popeyeActions[CLIPS.run]) popeyeActions[CLIPS.run].timeScale = v.isSprinting ? 1.9 : 1.15;
-      popeyeMixer.update(dt);
+    } else if (isPopeye && popeyeRoot) {
+      // Popeye is a static mesh — procedural bob + sway to make him feel alive
+      popeyeBobT += dt;
+      const running = st === 'playing' && v.isRunning;
+      const freq = running ? 7.5 : 2.2;
+      const bobAmp = running ? 0.06 : 0.025;
+      const swayAmp = running ? 0.12 : 0.03;
+      popeyeRoot.position.y = -popeyeRoot.userData._minY + Math.abs(Math.sin(popeyeBobT * freq)) * bobAmp * popeyeModelHeight;
+      popeyeRoot.rotation.z = Math.sin(popeyeBobT * freq * 0.5) * swayAmp;
     }
 
     // Placement: feet on the floor at bodyX, a bit behind the pan
@@ -910,7 +901,7 @@ function init() {
     screenToPlane(v.bodyX * W, v.groundTop * H, chefZ, _out);
     // Chibi proportions: hands sit low, so size the Chef from screen width (the 2D
     // sprite was 0.25W tall) and keep the pan at chest height in front of him.
-    const height = 0.34 * Math.min(W, H) * k * grow;
+    const height = 0.38 * Math.min(W, H) * k * grow;
     const s = height / (isPopeye && popeyeModelHeight ? popeyeModelHeight : chefModelHeight);
     // Procedural squash/stretch (catch), hop (celebrate), wobble (stumble, miss)
     const sq = v.squash || 0;
